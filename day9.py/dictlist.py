@@ -1,0 +1,20 @@
+dic={"rajesh":{"ramesh":"apple",
+    "suresh":"banana",
+    123:"ram"
+    },
+    "france":{
+        "placesvisited":["france","lille","dijon"],
+        "nooftimesviesited":2
+    },
+    "raj":["ramesh","apple",
+    "suresh","banana",
+    123,"ram"
+    ]}
+
+list=["1","2",["23","34"],
+    {"rajesh":"apple",
+    "suresh":"banana",
+    123:"ram"
+    }]
+print(dic)
+print(list)

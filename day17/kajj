@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arogya Mitra - Health Records & Surveillance System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f4f5; /* Zinc 100 */
+        }
+        /* Hide number input arrows */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .modal-backdrop {
+            background-color: rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <div id="app" class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-200">
+            <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <div class="flex items-center">
+                        <span class="font-bold text-xl text-blue-600">Arogya Mitra</span>
+                    </div>
+                    <div id="header-actions" class="flex items-center gap-4">
+                        <!-- Actions like logout button and language selector will be injected here -->
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="p-4 sm:p-6 lg:p-8">
+            <div id="page-container" class="max-w-7xl mx-auto">
+                <!-- App pages will be rendered here -->
+            </div>
+        main>
+    </div>
+
+    <!-- MODAL CONTAINER -->
+    <div id="modal-container" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-backdrop fixed inset-0"></div>
+        <div id="modal-content" class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md z-10">
+            <!-- Modal content will be injected here -->
+        </div>
+    </div>
+
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- MOCK DATABASE & STATE MANAGEMENT ---
+        const MOCK_OTP = "123456";
+        let db = {
+            users: {}, // Keyed by phone number
+            symptomReports: [],
+        };
+
+        let state = {
+            currentUser: null, // phone number of logged in user
+            currentLanguage: 'en',
+        };
+
+        const translations = {
+            en: {
+                // Login
+                "login_worker": "For Workers",
+                "login_doctor": "For Doctors & Supervisors",
+                "phone_placeholder": "Enter 10-digit Phone Number",
+                "otp_placeholder": "Enter 6-digit OTP",
+                "send_otp": "Send OTP",
+                "login": "Login",
+                // Worker Dashboard
+                "welcome": "Welcome",
+                "your_uid": "Your Unique ID",
+                "health_checkin": "Weekly Health Check-in",
+                "checkin_prompt": "Are you facing any of these symptoms?",
+                "fever": "Fever", "cough": "Cough", "headache": "Headache", "fatigue": "Fatigue",
+                "submit_symptoms": "Submit Health Status",
+                "upload_report": "Upload Medical Report",
+                "capture_report": "Use Camera to Upload",
+                "request_call": "Request a Call Back",
+                // Doctor Dashboard
+                "doctor_dashboard": "Supervisor Dashboard",
+                "patient_lookup": "Patient Lookup",
+                "patient_id_placeholder": "Enter Patient Unique ID or Phone Number",
+                "search_patient": "Search",
+                "surveillance_dashboard": "Disease Surveillance",
+                "surveillance_desc": "Real-time symptom monitoring across registered locations.",
+                "area": "Area", "symptom": "Predominant Symptom", "cases": "Cases", "action": "Action",
+                "send_advisory": "Send Advisory",
+                // General
+                "logout": "Logout",
+            },
+            hi: {
+                 // Login
+                "login_worker": "श्रमिकों के लिए",
+                "login_doctor": "डॉक्टरों और पर्यवेक्षकों के लिए",
+                "phone_placeholder": "10 अंकों का फ़ोन नंबर दर्ज करें",
+                "otp_placeholder": "6 अंकों का OTP दर्ज करें",
+                "send_otp": "OTP भेजें",
+                "login": "लॉग इन करें",
+                // Worker Dashboard
+                "welcome": "स्वागत है",
+                "your_uid": "आपकी विशिष्ट आईडी",
+                "health_checkin": "साप्ताहिक स्वास्थ्य जांच",
+                "checkin_prompt": "क्या आप इनमें से किसी लक्षण का सामना कर रहे हैं?",
+                "fever": "बुखार", "cough": "खांसी", "headache": "सिरदर्द", "fatigue": "थकान",
+                "submit_symptoms": "स्वास्थ्य स्थिति जमा करें",
+                "upload_report": "मेडिकल रिपोर्ट अपलोड करें",
+                "capture_report": "अपलोड करने के लिए कैमरे का उपयोग करें",
+                "request_call": "कॉल बैक का अनुरोध करें",
+                // Doctor Dashboard
+                "doctor_dashboard": "पर्यवेक्षक डैशबोर्ड",
+                "patient_lookup": "रोगी खोज",
+                "patient_id_placeholder": "रोगी की विशिष्ट आईडी या फ़ोन नंबर दर्ज करें",
+                "search_patient": "खोजें",
+                "surveillance_dashboard": "रोग निगरानी",
+                "surveillance_desc": "पंजीकृत स्थानों पर वास्तविक समय में लक्षणों की निगरानी।",
+                "area": "क्षेत्र", "symptom": "प्रमुख लक्षण", "cases": "मामले", "action": "कार्रवाई",
+                "send_advisory": "सलाह भेजें",
+                // General
+                "logout": "लॉग आउट",
+            },
+            ml: {
+                // Login
+                "login_worker": "തൊഴിലാളികൾക്കായി",
+                "login_doctor": "ഡോക്ടർമാർക്കും സൂപ്പർവൈസർമാർക്കും",
+                "phone_placeholder": "10 അക്ക ഫോൺ നമ്പർ നൽകുക",
+                "otp_placeholder": "6 അക്ക OTP നൽകുക",
+                "send_otp": "OTP അയയ്‌ക്കുക",
+                "login": "ലോഗിൻ ചെയ്യുക",
+                // Worker Dashboard
+                "welcome": "സ്വാഗതം",
+                "your_uid": "നിങ്ങളുടെ യുണീക്ക് ഐഡി",
+                "health_checkin": "പ്രതിവാര ആരോഗ്യ പരിശോധന",
+                "checkin_prompt": "നിങ്ങൾ ഈ ലക്ഷണങ്ങളിൽ ഏതെങ്കിലും നേരിടുന്നുണ്ടോ?",
+                "fever": "പനി", "cough": "ചുമ", "headache": "തലവേദന", "fatigue": "ക്ഷീണം",
+                "submit_symptoms": "ആരോഗ്യനില സമർപ്പിക്കുക",
+                "upload_report": "മെഡിക്കൽ റിപ്പോർട്ട് അപ്‌ലോഡ് ചെയ്യുക",
+                "capture_report": "അപ്‌ലോഡ് ചെയ്യാൻ ക്യാമറ ഉപയോഗിക്കുക",
+                "request_call": "ഒരു കോൾ തിരികെ അഭ്യർത്ഥിക്കുക",
+                // Doctor Dashboard
+                "doctor_dashboard": "സൂപ്പർവൈസർ ഡാഷ്ബോർഡ്",
+                "patient_lookup": "രോഗിയെ കണ്ടെത്തുക",
+                "patient_id_placeholder": "രോഗിയുടെ യുണീക്ക് ഐഡി അല്ലെങ്കിൽ ഫോൺ നമ്പർ നൽകുക",
+                "search_patient": "തിരയുക",
+                "surveillance_dashboard": "രോഗ നിരീക്ഷണം",
+                "surveillance_desc": "രജിസ്റ്റർ ചെയ്ത സ്ഥലങ്ങളിലെ തത്സമയ രോഗലക്ഷണ നിരീക്ഷണം.",
+                "area": "പ്രദേശം", "symptom": "പ്രധാന ലക്ഷണം", "cases": "കേസുകൾ", "action": "പ്രവർത്തനം",
+                "send_advisory": "ഉപദേശം അയയ്ക്കുക",
+                // General
+                "logout": "ലോഗ് ഔട്ട്",
+            }
+        };
+
+
+        // --- UTILITY FUNCTIONS ---
+        const pageContainer = document.getElementById('page-container');
+        const modalContainer = document.getElementById('modal-container');
+        const modalContent = document.getElementById('modal-content');
+        const headerActions = document.getElementById('header-actions');
+
+        const saveDb = () => localStorage.setItem('arogyaMitraDb', JSON.stringify(db));
+        const loadDb = () => {
+            const loadedDb = localStorage.getItem('arogyaMitraDb');
+            if (loadedDb) {
+                db = JSON.parse(loadedDb);
+            } else {
+                // Pre-populate with some data for demo
+                db.users = {
+                    '9876543210': { type: 'worker', name: 'Ramesh Kumar', uid: 'AMW-XYZ-123', location: 'Kochi', lang: 'hi', reports:[], healthData: { allergies: ['Pollen'], pastDiseases: ['Typhoid (2019)'], vitals: { cholesterol: [180, 185, 182], rbc: [4.8, 4.9, 4.7], haemoglobin: [14.1, 14.5, 14.2] } } },
+                    '1234567890': { type: 'doctor', name: 'Dr. Priya Sharma', uid: 'AMD-ABC-789' }
+                };
+                db.symptomReports = [
+                    { location: 'Kochi', symptom: 'Fever', count: 6, timestamp: new Date() },
+                    { location: 'Trivandrum', symptom: 'Cough', count: 4, timestamp: new Date() },
+                ];
+                saveDb();
+            }
+        };
+
+        const renderPage = (html) => {
+            pageContainer.innerHTML = html;
+            translatePage();
+        };
+
+        const showModal = (title, content, actionsHtml = '') => {
+            modalContent.innerHTML = `<h3 class="text-lg font-bold mb-4">${title}</h3><div>${content}</div><div class="mt-6 text-right">${actionsHtml}</div>`;
+            modalContainer.classList.remove('hidden');
+        };
+        const hideModal = () => modalContainer.classList.add('hidden');
+        document.querySelector('.modal-backdrop').addEventListener('click', hideModal);
+
+        const translate = (key) => translations[state.currentLanguage][key] || key;
+        const translatePage = () => {
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                    el.placeholder = translate(key);
+                } else {
+                    el.innerText = translate(key);
+                }
+            });
+        };
+
+        const generateUID = (type) => `AM${type === 'worker' ? 'W' : 'D'}-${Math.random().toString(36).substring(2, 5).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+
+
+        // --- PAGE TEMPLATES & RENDERING ---
+
+        const LoginPage = () => `
+            <div class="max-w-md mx-auto mt-10">
+                <div class="bg-white p-8 rounded-xl shadow-md">
+                    <div class="flex border-b mb-6">
+                        <button id="worker-tab" class="login-tab flex-1 py-2 font-semibold border-b-2 border-blue-600 text-blue-600" data-type="worker" data-translate="login_worker">For Workers</button>
+                        <button id="doctor-tab" class="login-tab flex-1 py-2 font-semibold text-gray-500" data-type="doctor" data-translate="login_doctor">For Doctors</button>
+                    </div>
+                    <form id="login-form" class="space-y-4">
+                        <input type="hidden" id="login-type" value="worker">
+                        <div>
+                            <input id="phone" type="number" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" data-translate="phone_placeholder" required>
+                        </div>
+                        <div id="otp-field" class="hidden">
+                            <input id="otp" type="number" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" data-translate="otp_placeholder" required>
+                        </div>
+                        <button type="submit" id="login-btn" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition" data-translate="send_otp"></button>
+                    </form>
+                </div>
+            </div>
+        `;
+
+        const WorkerDashboard = (user) => `
+            <div class="space-y-8">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold"><span data-translate="welcome"></span>, ${user.name}!</h2>
+                    <p class="text-gray-600 mt-1"><span data-translate="your_uid"></span>: <span class="font-mono bg-gray-100 px-2 py-1 rounded">${user.uid}</span></p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Health Check-in -->
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-xl font-semibold mb-4" data-translate="health_checkin"></h3>
+                        <p class="mb-4" data-translate="checkin_prompt"></p>
+                        <form id="symptom-form" class="space-y-3">
+                            ${['fever', 'cough', 'headache', 'fatigue'].map(symptom => `
+                            <label class="flex items-center space-x-3">
+                                <input type="checkbox" name="symptoms" value="${symptom}" class="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span data-translate="${symptom}"></span>
+                            </label>
+                            `).join('')}
+                            <button type="submit" class="w-full mt-4 bg-green-600 text-white py-2 rounded-md hover:bg-green-700 transition" data-translate="submit_symptoms"></button>
+                        </form>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-xl shadow-md">
+                            <h3 class="text-xl font-semibold mb-2" data-translate="upload_report"></h3>
+                            <input type="file" accept="image/*" capture="environment" id="report-upload-input" class="hidden">
+                            <button id="upload-btn" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 transition" data-translate="capture_report"></button>
+                            <div id="image-preview" class="mt-4"></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-md">
+                             <h3 class="text-xl font-semibold mb-2" data-translate="request_call"></h3>
+                             <button id="request-call-btn" class="w-full bg-amber-600 text-white py-2 rounded-md hover:bg-amber-700 transition" data-translate="request_call"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const DoctorDashboard = () => {
+             const surveillanceData = {};
+             db.symptomReports.forEach(report => {
+                 const key = `${report.location}-${report.symptom}`;
+                 if (!surveillanceData[key]) {
+                     surveillanceData[key] = { location: report.location, symptom: report.symptom, cases: 0 };
+                 }
+                 surveillanceData[key].cases += report.count;
+             });
+
+            return `
+            <div class="space-y-8">
+                <h2 class="text-3xl font-bold" data-translate="doctor_dashboard"></h2>
+
+                <!-- Patient Lookup -->
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-semibold mb-4" data-translate="patient_lookup"></h3>
+                    <form id="patient-search-form" class="flex gap-4">
+                        <input id="patient-search-input" type="text" class="flex-grow px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" data-translate="patient_id_placeholder" required>
+                        <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition" data-translate="search_patient"></button>
+                    </form>
+                    <div id="patient-details-container" class="mt-6"></div>
+                </div>
+
+                <!-- Disease Surveillance -->
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-semibold" data-translate="surveillance_dashboard"></h3>
+                    <p class="text-gray-600 mb-4" data-translate="surveillance_desc"></p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full bg-white">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="py-3 px-6 text-left font-semibold text-gray-600" data-translate="area"></th>
+                                    <th class="py-3 px-6 text-left font-semibold text-gray-600" data-translate="symptom"></th>
+                                    <th class="py-3 px-6 text-left font-semibold text-gray-600" data-translate="cases"></th>
+                                    <th class="py-3 px-6 text-left font-semibold text-gray-600" data-translate="action"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${Object.values(surveillanceData).map(item => `
+                                <tr class="border-b ${item.cases > 5 ? 'bg-red-50' : ''}">
+                                    <td class="py-3 px-6">${item.location}</td>
+                                    <td class="py-3 px-6"><span class="bg-gray-200 px-2 py-1 rounded-full text-sm">${item.symptom}</span></td>
+                                    <td class="py-3 px-6 font-bold ${item.cases > 5 ? 'text-red-600' : ''}">${item.cases}</td>
+                                    <td class="py-3 px-6">
+                                        ${item.cases > 5 ? `<button class="send-advisory-btn bg-red-500 text-white text-sm px-3 py-1 rounded hover:bg-red-600" data-location="${item.location}" data-translate="send_advisory"></button>` : '-'}
+                                    </td>
+                                </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `};
+
+        const PatientRecordView = (patient) => {
+            return `
+            <div class="border p-6 rounded-lg bg-gray-50/50">
+                <h4 class="text-2xl font-bold">${patient.name}</h4>
+                <p class="text-gray-500 mb-4">UID: ${patient.uid} | Phone: ${state.currentUser}</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h5 class="font-semibold mb-2">Key Health Info</h5>
+                        <p><strong>Allergies:</strong> ${patient.healthData.allergies.join(', ') || 'None reported'}</p>
+                        <p><strong>Past Diseases:</strong> ${patient.healthData.pastDiseases.join(', ') || 'None reported'}</p>
+                    </div>
+                    <div class="h-64"><canvas id="vitalsChart"></canvas></div>
+                </div>
+                <div class="mt-6">
+                    <h5 class="font-semibold mb-2">Uploaded Reports</h5>
+                    <div class="flex gap-4 flex-wrap">
+                    ${patient.reports.length > 0 ? patient.reports.map((report, i) => `<img src="${report}" alt="Report ${i+1}" class="w-32 h-32 object-cover rounded-md border">`).join('') : '<p>No reports uploaded.</p>'}
+                    </div>
+                </div>
+            </div>`;
+        };
+
+        const renderHeaderActions = () => {
+             if (!state.currentUser) {
+                headerActions.innerHTML = '';
+                return;
+            }
+            const user = db.users[state.currentUser];
+            let langSelector = '';
+            if (user.type === 'worker') {
+                langSelector = `
+                    <select id="language-selector" class="rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring-blue-200">
+                        <option value="en" ${state.currentLanguage === 'en' ? 'selected' : ''}>English</option>
+                        <option value="hi" ${state.currentLanguage === 'hi' ? 'selected' : ''}>हिन्दी</option>
+                        <option value="ml" ${state.currentLanguage === 'ml' ? 'selected' : ''}>മലയാളം</option>
+                    </select>
+                `;
+            }
+            headerActions.innerHTML = `
+                ${langSelector}
+                <button id="logout-btn" class="bg-gray-200 px-4 py-2 rounded-md text-sm font-semibold hover:bg-gray-300" data-translate="logout"></button>
+            `;
+        };
+
+
+        // --- APPLICATION LOGIC ---
+        const handleLogin = (e) => {
+            e.preventDefault();
+            const phoneEl = document.getElementById('phone');
+            const otpEl = document.getElementById('otp');
+            const loginBtn = document.getElementById('login-btn');
+            const otpField = document.getElementById('otp-field');
+
+            if (!otpField.classList.contains('hidden')) { // Step 2: Verify OTP
+                if (otpEl.value === MOCK_OTP) {
+                    const phone = phoneEl.value;
+                    state.currentUser = phone;
+                    let user = db.users[phone];
+                    if (!user) { // New user registration
+                        const type = document.getElementById('login-type').value;
+                        user = {
+                            type,
+                            name: type === 'worker' ? 'New Worker' : 'New Doctor',
+                            uid: generateUID(type),
+                            location: 'Kochi', // default
+                            lang: 'en',
+                            reports: [],
+                            healthData: { allergies: [], pastDiseases: [], vitals: { cholesterol: [], rbc: [], haemoglobin: [] }}
+                        };
+                        db.users[phone] = user;
+                        saveDb();
+                        showModal("Registration Successful!", `Your new Unique ID is: <strong>${user.uid}</strong>. Please save it for future reference.`, `<button class="modal-close bg-blue-600 text-white px-4 py-2 rounded">OK</button>`);
+                        document.querySelector('.modal-close').onclick = () => {
+                             hideModal();
+                             init(); // Re-initialize to show dashboard
+                        };
+                    } else {
+                        init();
+                    }
+                } else {
+                    alert('Invalid OTP');
+                }
+            } else { // Step 1: Send OTP
+                if (phoneEl.value.length === 10) {
+                    otpField.classList.remove('hidden');
+                    loginBtn.innerText = translate('login');
+                    alert(`OTP sent! Please use ${MOCK_OTP} to login.`);
+                } else {
+                    alert('Please enter a valid 10-digit phone number.');
+                }
+            }
+        };
+
+        const handleLogout = () => {
+            state.currentUser = null;
+            init();
+        };
+
+        const handleLanguageChange = (e) => {
+            state.currentLanguage = e.target.value;
+            db.users[state.currentUser].lang = state.currentLanguage;
+            saveDb();
+            translatePage();
+        };
+
+        const handleSymptomSubmit = (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const symptoms = formData.getAll('symptoms');
+            if(symptoms.length > 0) {
+                const userLocation = db.users[state.currentUser].location;
+                 symptoms.forEach(symptom => {
+                    db.symptomReports.push({ location: userLocation, symptom: symptom, count: 1, timestamp: new Date() });
+                });
+                saveDb();
+            }
+            showModal("Success", "Your health status has been submitted.", `<button class="modal-close bg-blue-600 text-white px-4 py-2 rounded">OK</button>`);
+            document.querySelector('.modal-close').onclick = hideModal;
+            e.target.reset();
+        };
+
+        const handleReportUpload = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const imageUrl = event.target.result;
+                    db.users[state.currentUser].reports.push(imageUrl);
+                    saveDb();
+                    document.getElementById('image-preview').innerHTML = `<p>Image uploaded successfully!</p><img src="${imageUrl}" class="h-24 w-24 object-cover mt-2 rounded">`;
+                }
+                reader.readAsDataURL(file);
+            }
+        };
+
+        const handlePatientSearch = (e) => {
+            e.preventDefault();
+            const query = document.getElementById('patient-search-input').value.trim();
+            const patient = Object.entries(db.users).find(([phone, user]) =>
+                user.type === 'worker' && (user.uid === query || phone === query)
+            );
+
+            const container = document.getElementById('patient-details-container');
+            if (patient) {
+                const [phone, patientData] = patient;
+                state.currentUser = phone; // temporary to fetch data easily
+                container.innerHTML = PatientRecordView(patientData);
+                // Draw chart
+                const ctx = document.getElementById('vitalsChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Visit 1', 'Visit 2', 'Visit 3'],
+                        datasets: [
+                            { label: 'Cholesterol', data: patientData.healthData.vitals.cholesterol, borderColor: 'rgb(255, 99, 132)', tension: 0.1 },
+                            { label: 'Haemoglobin', data: patientData.healthData.vitals.haemoglobin, borderColor: 'rgb(54, 162, 235)', tension: 0.1 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Recent Vital Trends'} } }
+                });
+                state.currentUser = '1234567890'; // reset to doctor
+            } else {
+                container.innerHTML = `<p>No worker found with that ID or Phone Number.</p>`;
+            }
+        };
+
+        // --- EVENT BINDING ---
+        const bindEvents = () => {
+            const loginForm = document.getElementById('login-form');
+            if (loginForm) loginForm.addEventListener('submit', handleLogin);
+
+            document.querySelectorAll('.login-tab').forEach(tab => {
+                tab.addEventListener('click', (e) => {
+                    document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('border-blue-600', 'text-blue-600', 'text-gray-500'));
+                    e.target.classList.add('border-blue-600', 'text-blue-600');
+                    document.getElementById('login-type').value = e.target.dataset.type;
+                    if(e.target.id === 'worker-tab') document.getElementById('doctor-tab').classList.add('text-gray-500');
+                    else document.getElementById('worker-tab').classList.add('text-gray-500');
+                });
+            });
+
+            const logoutBtn = document.getElementById('logout-btn');
+            if(logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+
+            const langSelector = document.getElementById('language-selector');
+            if(langSelector) langSelector.addEventListener('change', handleLanguageChange);
+
+            const symptomForm = document.getElementById('symptom-form');
+            if(symptomForm) symptomForm.addEventListener('submit', handleSymptomSubmit);
+
+            const uploadBtn = document.getElementById('upload-btn');
+            if(uploadBtn) uploadBtn.addEventListener('click', () => document.getElementById('report-upload-input').click());
+
+            const uploadInput = document.getElementById('report-upload-input');
+            if(uploadInput) uploadInput.addEventListener('change', handleReportUpload);
+
+            const requestCallBtn = document.getElementById('request-call-btn');
+            if (requestCallBtn) requestCallBtn.addEventListener('click', () => {
+                 showModal("Request Received", "You will receive a call back from our team shortly.", `<button class="modal-close bg-blue-600 text-white px-4 py-2 rounded">OK</button>`);
+                 document.querySelector('.modal-close').onclick = hideModal;
+            });
+
+            const searchForm = document.getElementById('patient-search-form');
+            if (searchForm) searchForm.addEventListener('submit', handlePatientSearch);
+
+            document.querySelectorAll('.send-advisory-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const location = e.target.dataset.location;
+                    showModal("Advisory Sent", `A health advisory has been sent to all workers in ${location}.`, `<button class="modal-close bg-blue-600 text-white px-4 py-2 rounded">OK</button>`);
+                    document.querySelector('.modal-close').onclick = hideModal;
+                });
+            });
+        };
+
+        // --- INITIALIZATION ---
+        const init = () => {
+            loadDb();
+            const user = db.users[state.currentUser];
+
+            if (user) {
+                state.currentLanguage = user.lang || 'en';
+                if (user.type === 'worker') {
+                    renderPage(WorkerDashboard(user));
+                } else if (user.type === 'doctor') {
+                    renderPage(DoctorDashboard());
+                }
+            } else {
+                renderPage(LoginPage());
+            }
+
+            renderHeaderActions();
+            bindEvents();
+        };
+
+        init();
+    });
+    </script>
+</body>
+</html>

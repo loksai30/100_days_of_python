@@ -1,0 +1,3 @@
+if in 100 days python then absolute path is /100days.../day 24/project
+ /100days.../day 24/project if you are in this then moving to execute day 23 files ../day23/project_name
+  /100days.../day 24

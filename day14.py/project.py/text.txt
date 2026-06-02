@@ -1,0 +1,17 @@
+import logo and data
+
+print logo of game
+
+import randint from random
+
+take 2 randint objects
+
+from data take the two items 
+
+use a function to check which is greather than which
+
+print vs and information and ask hwom he want to choose
+
+if he choose correct call function again recurrsion and print his score
+
+ 

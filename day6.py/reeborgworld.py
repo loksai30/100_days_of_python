@@ -1,0 +1,5 @@
+"turnleft"
+"move"
+"spaces  over tabs"
+"universally recommended 1 tab =4 spaces"
+"turn right"="3 times"+ "turn left"
